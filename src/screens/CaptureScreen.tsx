@@ -27,12 +27,15 @@ import { useActiveEvent } from '../state/ActiveEventContext';
 import { drainSyncQueue } from '../sync/syncWorker';
 import * as Crypto from 'expo-crypto';
 
-const QUICK_TAGS = ['hot lead', 'partner', 'vendor', 'follow up next week'];
+const VISITOR_QUICK_TAGS = ['hot lead', 'partner', 'vendor', 'follow up next week'];
+const HOST_QUICK_TAGS = ['interested', 'just browsing', 'send pricing', 'book demo', 'investor'];
 
 type ScanMode = 'qr' | 'photo' | null;
 
 export default function CaptureScreen({ navigation }: any) {
   const { activeEvent } = useActiveEvent();
+  const isHost = activeEvent?.role === 'host';
+  const quickTags = isHost ? HOST_QUICK_TAGS : VISITOR_QUICK_TAGS;
   const [permission, requestPermission] = useCameraPermissions();
   const [scanMode, setScanMode] = useState<ScanMode>(null);
   const cameraRef = useRef<CameraView>(null);
@@ -272,9 +275,9 @@ export default function CaptureScreen({ navigation }: any) {
           )}
         </Section>
 
-        <Section title="Quick tags (no-voice fallback)">
+        <Section title={isHost ? 'Quick tags (rapid capture)' : 'Quick tags (no-voice fallback)'}>
           <View style={styles.tagRow}>
-            {QUICK_TAGS.map((tag) => (
+            {quickTags.map((tag) => (
               <TouchableOpacity
                 key={tag}
                 style={[styles.tagChip, selectedTags.includes(tag) && styles.tagChipActive]}

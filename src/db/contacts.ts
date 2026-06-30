@@ -108,6 +108,21 @@ export async function resetFailedContactsToPending(eventId: string): Promise<voi
   );
 }
 
+export async function getGlobalSyncStatusCounts(): Promise<SyncStatusCounts> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{ sync_status: ContactRow['sync_status']; count: number }>(
+    `SELECT sync_status, COUNT(*) as count FROM contacts GROUP BY sync_status`
+  );
+  const counts: SyncStatusCounts = { pending: 0, syncing: 0, failed: 0, synced: 0 };
+  for (const row of rows) counts[row.sync_status] = row.count;
+  return counts;
+}
+
+export async function resetAllFailedContactsToPending(): Promise<void> {
+  const db = await getDb();
+  await db.runAsync(`UPDATE contacts SET sync_status = 'pending' WHERE sync_status = 'failed'`);
+}
+
 export async function markContactSyncStatus(
   id: string,
   status: ContactRow['sync_status'],

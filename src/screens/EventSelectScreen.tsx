@@ -45,8 +45,15 @@ export default function EventSelectScreen({ navigation }: any) {
 
   return (
     <SafeAreaView style={styles.container}>
-      <Text style={styles.title}>Wingman</Text>
-      <Text style={styles.subtitle}>Pick or start today's event</Text>
+      <View style={styles.headerRow}>
+        <View>
+          <Text style={styles.title}>Wingman</Text>
+          <Text style={styles.subtitle}>Pick or start today's event</Text>
+        </View>
+        <TouchableOpacity onPress={() => navigation.navigate('Settings')}>
+          <Text style={styles.settingsLink}>Settings</Text>
+        </TouchableOpacity>
+      </View>
 
       <View style={styles.newEventBox}>
         <TextInput
@@ -93,6 +100,12 @@ export default function EventSelectScreen({ navigation }: any) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, padding: 20, backgroundColor: '#fff' },
+  headerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  settingsLink: { color: '#1d4ed8', fontWeight: '600', marginTop: 4 },
   title: { fontSize: 32, fontWeight: '800' },
   subtitle: { fontSize: 16, color: '#666', marginBottom: 16 },
   newEventBox: { marginBottom: 24, gap: 10 },

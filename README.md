@@ -104,10 +104,25 @@ then kill and reopen the app — all captures and assets persist. Turn network b
 sync badge in the capture screen counts down as the background worker drains the queue. Once
 enrichment finishes server-side, open "Review this event's contacts" to triage and copy drafts.
 
-## What's not built yet
+## Phase 5: polish — host mode, settings, onboarding
 
-Phase 5 (host-mode rapid-capture defaults, empty/error-state polish, onboarding) is not
-implemented yet.
+- `src/screens/CaptureScreen.tsx` now shows a different quick-tag set for host events
+  (`interested`, `just browsing`, `send pricing`, `book demo`, `investor`) versus visitor
+  events (`hot lead`, `partner`, `vendor`, `follow up next week`), since hosting one booth
+  means rapidly triaging many strangers rather than tracking a handful of targeted contacts.
+- `src/screens/SettingsScreen.tsx` — a new screen (linked from `EventSelectScreen`) showing
+  whether Supabase sync is configured, global sync-status counts across every event
+  (`getGlobalSyncStatusCounts` in `src/db/contacts.ts`), a "Retry all failed syncs" button, and
+  the app version via `expo-constants`.
+- `src/screens/OnboardingScreen.tsx` — a three-step explainer (capture offline → one bundled
+  record → enrichment happens later on wifi) shown once on first launch, gated by an
+  `AsyncStorage` flag (`wingman.onboarding.seen`) so returning users land straight on event
+  select.
+- `App.tsx` now waits for the onboarding-seen check before picking `Onboarding` or
+  `EventSelect` as the initial route, so the splash gap is a blank frame rather than a flash of
+  the wrong screen.
+
+## What's not built yet
 
 Known gaps vs. spec:
 - Asset uploads (Phase 2) are retry-safe and idempotent but not true byte-range resumable —
