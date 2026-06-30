@@ -1,0 +1,44 @@
+{
+  "expo": {
+    "name": "Wingman",
+    "slug": "networkingsolution",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Wingman uses the camera to scan LinkedIn QR codes and photograph business cards.",
+        "NSMicrophoneUsageDescription": "Wingman records short voice memos to yourself about each contact."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "permissions": ["CAMERA", "RECORD_AUDIO"]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Wingman uses the camera to scan LinkedIn QR codes and photograph business cards."
+        }
+      ],
+      [
+        "expo-av",
+        {
+          "microphonePermission": "Wingman records short voice memos to yourself about each contact."
+        }
+      ]
+    ]
+  }
+}
