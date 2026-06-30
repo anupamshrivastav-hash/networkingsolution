@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -5,10 +6,17 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ActiveEventProvider } from './src/state/ActiveEventContext';
 import EventSelectScreen from './src/screens/EventSelectScreen';
 import CaptureScreen from './src/screens/CaptureScreen';
+import { startSyncWorker } from './src/sync/syncWorker';
 
 const Stack = createNativeStackNavigator();
 
 export default function App() {
+  useEffect(() => {
+    // Background sync only — never gates or delays capture (§2, §8).
+    const stop = startSyncWorker();
+    return stop;
+  }, []);
+
   return (
     <SafeAreaProvider>
       <ActiveEventProvider>

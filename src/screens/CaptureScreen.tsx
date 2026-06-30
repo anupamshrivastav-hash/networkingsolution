@@ -14,10 +14,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { CameraView, useCameraPermissions, BarcodeScanningResult } from 'expo-camera';
 import { Audio } from 'expo-av';
-import { createContact } from '../db/contacts';
+import {
+  createContact,
+  getSyncStatusCounts,
+  resetFailedContactsToPending,
+  SyncStatusCounts,
+} from '../db/contacts';
 import { countContactsForEvent } from '../db/events';
+import { resetAllFailedSyncJobs } from '../db/syncQueue';
 import { persistCardPhoto, persistVoiceMemo } from '../storage/assets';
 import { useActiveEvent } from '../state/ActiveEventContext';
+import { drainSyncQueue } from '../sync/syncWorker';
 import * as Crypto from 'expo-crypto';
 
 const QUICK_TAGS = ['hot lead', 'partner', 'vendor', 'follow up next week'];
@@ -40,10 +47,18 @@ export default function CaptureScreen({ navigation }: any) {
   const [isRecording, setIsRecording] = useState(false);
   const [todayCount, setTodayCount] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [syncCounts, setSyncCounts] = useState<SyncStatusCounts>({
+    pending: 0,
+    syncing: 0,
+    failed: 0,
+    synced: 0,
+  });
+  const [retrying, setRetrying] = useState(false);
 
   const refreshCount = useCallback(async () => {
     if (!activeEvent) return;
     setTodayCount(await countContactsForEvent(activeEvent.id));
+    setSyncCounts(await getSyncStatusCounts(activeEvent.id));
   }, [activeEvent]);
 
   useFocusEffect(
@@ -53,8 +68,23 @@ export default function CaptureScreen({ navigation }: any) {
         return;
       }
       refreshCount();
+      const interval = setInterval(refreshCount, 5000);
+      return () => clearInterval(interval);
     }, [activeEvent, navigation, refreshCount])
   );
+
+  const handleRetrySync = async () => {
+    if (!activeEvent) return;
+    setRetrying(true);
+    try {
+      await resetAllFailedSyncJobs();
+      await resetFailedContactsToPending(activeEvent.id);
+      await drainSyncQueue();
+      await refreshCount();
+    } finally {
+      setRetrying(false);
+    }
+  };
 
   if (!activeEvent) {
     return null;
@@ -175,6 +205,23 @@ export default function CaptureScreen({ navigation }: any) {
             <Text style={styles.counterLabel}>captured</Text>
           </View>
         </View>
+
+        {(syncCounts.pending > 0 || syncCounts.syncing > 0 || syncCounts.failed > 0) && (
+          <View style={styles.syncRow}>
+            <Text style={styles.syncText}>
+              {syncCounts.synced} synced
+              {syncCounts.pending + syncCounts.syncing > 0
+                ? ` · ${syncCounts.pending + syncCounts.syncing} pending`
+                : ''}
+              {syncCounts.failed > 0 ? ` · ${syncCounts.failed} failed` : ''}
+            </Text>
+            {syncCounts.failed > 0 && (
+              <TouchableOpacity onPress={handleRetrySync} disabled={retrying}>
+                <Text style={styles.retryText}>{retrying ? 'Retrying...' : 'Retry sync'}</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
 
         <Section title="LinkedIn">
           {linkedinUrl ? (
@@ -329,6 +376,15 @@ const styles = StyleSheet.create({
   counterBadge: { alignItems: 'center', backgroundColor: '#111', borderRadius: 12, padding: 10, minWidth: 64 },
   counterText: { color: '#fff', fontSize: 20, fontWeight: '800' },
   counterLabel: { color: '#ccc', fontSize: 11 },
+  syncRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+    paddingHorizontal: 2,
+  },
+  syncText: { color: '#777', fontSize: 13 },
+  retryText: { color: '#b91c1c', fontWeight: '700', fontSize: 13 },
   section: { marginBottom: 20 },
   sectionTitle: { fontWeight: '700', fontSize: 15, marginBottom: 8, color: '#333' },
   actionButton: {

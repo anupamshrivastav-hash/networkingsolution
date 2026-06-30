@@ -81,3 +81,46 @@ export async function getContact(id: string): Promise<ContactRow | null> {
   const row = await db.getFirstAsync<ContactRow>(`SELECT * FROM contacts WHERE id = ?`, [id]);
   return row ?? null;
 }
+
+export interface SyncStatusCounts {
+  pending: number;
+  syncing: number;
+  failed: number;
+  synced: number;
+}
+
+export async function getSyncStatusCounts(eventId: string): Promise<SyncStatusCounts> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{ sync_status: ContactRow['sync_status']; count: number }>(
+    `SELECT sync_status, COUNT(*) as count FROM contacts WHERE event_id = ? GROUP BY sync_status`,
+    [eventId]
+  );
+  const counts: SyncStatusCounts = { pending: 0, syncing: 0, failed: 0, synced: 0 };
+  for (const row of rows) counts[row.sync_status] = row.count;
+  return counts;
+}
+
+export async function resetFailedContactsToPending(eventId: string): Promise<void> {
+  const db = await getDb();
+  await db.runAsync(
+    `UPDATE contacts SET sync_status = 'pending' WHERE event_id = ? AND sync_status = 'failed'`,
+    [eventId]
+  );
+}
+
+export async function markContactSyncStatus(
+  id: string,
+  status: ContactRow['sync_status'],
+  serverId?: string
+): Promise<void> {
+  const db = await getDb();
+  if (serverId) {
+    await db.runAsync(`UPDATE contacts SET sync_status = ?, server_id = ?, local_only = 0 WHERE id = ?`, [
+      status,
+      serverId,
+      id,
+    ]);
+  } else {
+    await db.runAsync(`UPDATE contacts SET sync_status = ? WHERE id = ?`, [status, id]);
+  }
+}
