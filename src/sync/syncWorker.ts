@@ -13,6 +13,16 @@ let netInfoUnsubscribe: (() => void) | null = null;
 let provider: SyncProvider = supabaseSyncProvider;
 
 async function processJob(job: SyncQueueRow): Promise<void> {
+  if (job.entity_type === 'event') {
+    const result = await provider.syncEvent(job.entity_id);
+    if (result.ok) {
+      await deleteSyncJob(job.id);
+    } else {
+      await recordSyncFailure(job, result.error ?? 'unknown error');
+    }
+    return;
+  }
+
   if (job.entity_type !== 'contact') {
     // Unknown job types are left in the queue rather than silently dropped.
     return;

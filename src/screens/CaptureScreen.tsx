@@ -309,6 +309,13 @@ export default function CaptureScreen({ navigation }: any) {
 
         <TouchableOpacity
           style={styles.switchEventButton}
+          onPress={() => navigation.navigate('EventReview')}
+        >
+          <Text style={styles.switchEventText}>Review this event's contacts</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.switchEventButton}
           onPress={() => navigation.navigate('EventSelect')}
         >
           <Text style={styles.switchEventText}>Switch event</Text>

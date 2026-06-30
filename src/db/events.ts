@@ -1,6 +1,7 @@
 import * as Crypto from 'expo-crypto';
 import { getDb } from './db';
 import { EventRole, EventRow } from './types';
+import { enqueueSyncJob } from './syncQueue';
 
 export async function createEvent(name: string, role: EventRole): Promise<EventRow> {
   const db = await getDb();
@@ -18,6 +19,17 @@ export async function createEvent(name: string, role: EventRole): Promise<EventR
     `INSERT INTO events (id, name, role, started_at, ended_at, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
     [event.id, event.name, event.role, event.started_at, event.ended_at, event.created_at]
   );
+
+  // Must sync before any of its contacts, since contacts.event_id is a foreign key
+  // in the cloud schema — the sync worker processes jobs in creation order, so this
+  // job is always queued first.
+  await enqueueSyncJob({
+    entityType: 'event',
+    entityId: event.id,
+    op: 'create',
+    payload: event,
+  });
+
   return event;
 }
 

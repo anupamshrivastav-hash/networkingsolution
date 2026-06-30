@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ActiveEventProvider } from './src/state/ActiveEventContext';
 import EventSelectScreen from './src/screens/EventSelectScreen';
 import CaptureScreen from './src/screens/CaptureScreen';
+import EventReviewScreen from './src/screens/EventReviewScreen';
 import { startSyncWorker } from './src/sync/syncWorker';
 
 const Stack = createNativeStackNavigator();
@@ -24,6 +25,7 @@ export default function App() {
           <Stack.Navigator screenOptions={{ headerShown: false }}>
             <Stack.Screen name="EventSelect" component={EventSelectScreen} />
             <Stack.Screen name="Capture" component={CaptureScreen} />
+            <Stack.Screen name="EventReview" component={EventReviewScreen} />
           </Stack.Navigator>
         </NavigationContainer>
         <StatusBar style="auto" />

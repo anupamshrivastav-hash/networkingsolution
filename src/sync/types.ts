@@ -9,6 +9,8 @@ export interface SyncResult {
  */
 export interface SyncProvider {
   isAvailable(): boolean;
+  /** Upserts the event row. Idempotent on eventId. Must succeed before any of its contacts sync. */
+  syncEvent(eventId: string): Promise<SyncResult>;
   /** Upserts the contact's raw fields, uploads any local assets, and marks it synced. Idempotent on contactId. */
   syncContact(contactId: string): Promise<SyncResult>;
 }

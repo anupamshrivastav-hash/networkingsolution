@@ -1,8 +1,30 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import { ensureSignedIn, getSupabase } from '../config/supabaseClient';
 import { getContact } from '../db/contacts';
-import { ContactRow } from '../db/types';
+import { getEvent } from '../db/events';
+import { ContactRow, EventRow } from '../db/types';
 import { SyncProvider, SyncResult } from './types';
+import { SupabaseClient } from '@supabase/supabase-js';
+
+async function upsertEventRemote(
+  supabase: SupabaseClient,
+  ownerId: string,
+  event: EventRow
+): Promise<void> {
+  const { error } = await supabase.from('events').upsert(
+    {
+      id: event.id,
+      owner_id: ownerId,
+      name: event.name,
+      role: event.role,
+      started_at: event.started_at,
+      ended_at: event.ended_at,
+      created_at: event.created_at,
+    },
+    { onConflict: 'id' }
+  );
+  if (error) throw new Error(error.message);
+}
 
 async function uploadAsset(
   bucket: 'card-photos' | 'voice-memos',
@@ -44,6 +66,24 @@ export const supabaseSyncProvider: SyncProvider = {
     return getSupabase() !== null;
   },
 
+  async syncEvent(eventId: string): Promise<SyncResult> {
+    const supabase = getSupabase();
+    if (!supabase) return { ok: false, error: 'Supabase not configured' };
+
+    const ownerId = await ensureSignedIn();
+    if (!ownerId) return { ok: false, error: 'Not signed in' };
+
+    const event = await getEvent(eventId);
+    if (!event) return { ok: false, error: 'Local event not found' };
+
+    try {
+      await upsertEventRemote(supabase, ownerId, event);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e instanceof Error ? e.message : String(e) };
+    }
+  },
+
   async syncContact(contactId: string): Promise<SyncResult> {
     const supabase = getSupabase();
     if (!supabase) return { ok: false, error: 'Supabase not configured' };
@@ -55,6 +95,12 @@ export const supabaseSyncProvider: SyncProvider = {
     if (!contact) return { ok: false, error: 'Local contact not found' };
 
     try {
+      // Defense in depth: the event's own sync job is always enqueued first, but
+      // upsert it here too so a contact never fails on the FK even if jobs ran
+      // out of order (e.g. after a partial queue reset).
+      const event = await getEvent(contact.event_id);
+      if (event) await upsertEventRemote(supabase, ownerId, event);
+
       const { error: upsertError } = await supabase.from('contacts').upsert(
         {
           id: contact.id,

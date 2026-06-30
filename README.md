@@ -30,6 +30,9 @@
   capture screen with a manual "Retry sync" button.
 - Conflict policy: server enrichment fields (Phase 3) are never touched by sync — sync only
   ever writes the raw capture fields client-side and asset URLs, per §8.
+- Events sync too (`syncEvent`), always before their contacts (creation-order FIFO queue, plus
+  `syncContact` defensively re-upserts the parent event first) — the cloud `contacts` table has
+  a foreign key on `event_id`, so a contact can never be upserted before its event exists.
 
 ### Backend setup
 
@@ -74,6 +77,21 @@ Runs entirely server-side as a Supabase Edge Function (Deno), never in the app:
    values it documents — `edge_function_base_url` (the function's URL) and
    `edge_function_secret` (the same value as `EDGE_FUNCTION_SECRET` above).
 
+## Phase 4: Event Review screen
+
+- `src/cloud/contactsApi.ts` reads enriched contacts straight from Supabase (enrichment is
+  server-only and never mirrored into local SQLite) and writes review-state updates (approve,
+  status, priority, edited draft).
+- `src/screens/EventReviewScreen.tsx` — the payoff screen (§10): contacts sorted by
+  `follow_up_priority` (nulls last), each card showing name/company, what stood out, help
+  area, suggested next action, and the drafted message. Per contact: approve & copy draft to
+  clipboard, edit the draft inline, re-rank priority with a 1-5 dot picker, mark done, or
+  snooze 7 days. A search box filters by name/company/tag/topic; status chips filter
+  open/done/snoozed. A header summary shows people met / high-priority count / partnership
+  leads, computed client-side from the same fetched list.
+- Reachable from the capture screen via "Review this event's contacts"; sending stays manual
+  (copy to clipboard) per §10 — no auto-send in v1.
+
 ## Run
 
 ```bash
@@ -83,18 +101,20 @@ npm run start   # then open in Expo Go, or `npm run android` / `npm run ios`
 
 Try it in airplane mode: create an event, capture several contacts with QR + photo + voice,
 then kill and reopen the app — all captures and assets persist. Turn network back on and the
-sync badge in the capture screen counts down as the background worker drains the queue.
+sync badge in the capture screen counts down as the background worker drains the queue. Once
+enrichment finishes server-side, open "Review this event's contacts" to triage and copy drafts.
 
 ## What's not built yet
 
-Phases 4-5 from the spec (the Event Review / follow-up UX screen, host-mode polish) are not
-implemented yet. Enrichment writes land in the `contacts` table but there's no app screen to
-view, approve, or copy the drafts yet.
+Phase 5 (host-mode rapid-capture defaults, empty/error-state polish, onboarding) is not
+implemented yet.
 
 Known gaps vs. spec:
 - Asset uploads (Phase 2) are retry-safe and idempotent but not true byte-range resumable —
   a dropped connection mid-upload restarts that file from scratch rather than resuming
   mid-stream.
-- The enrichment trigger (Phase 3) hasn't been exercised against a live Supabase project in
-  this environment (sandboxed, no outbound network) — review the SQL/edge function carefully
-  before relying on it in production.
+- The enrichment trigger (Phase 3) and Event Review screen (Phase 4) haven't been exercised
+  against a live Supabase project in this environment (sandboxed, no outbound network) —
+  review the SQL/edge function/queries carefully before relying on them in production.
+- Possible-duplicate detection (§12: "flag possible duplicate at review") has a
+  `possible_duplicate_of` column reserved in the schema but nothing populates it yet.
